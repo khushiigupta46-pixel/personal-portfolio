@@ -1,0 +1,470 @@
+---
+title: "Project 3"
+format: html
+---
+
+```{r}
+library(tidyverse)
+```
+
+```{r}
+readLines("NAICS State-level Exports.csv", n = 20)
+```
+
+```{r}
+export <- read_csv(
+  "NAICS State-level Exports.csv",
+  skip = 1,
+  col_names = FALSE,
+  col_types = cols(.default = col_character())
+)
+```
+
+```{r}
+# Transpose the dataset and convert it into a tibble
+export_tidy <- export |>
+  t() |>
+  as_tibble(.name_repair = "minimal")
+
+# Assign meaningful column names
+colnames(export_tidy) <- c("Commodity", "Country", "State",
+                          "Year", "Measures", "Export_value")
+
+# Remove the first row containing the original labels
+export_tidy <- export_tidy |>
+  slice(-1)
+
+export_tidy
+```
+
+```{r}
+dim(export_tidy)
+
+glimpse(export_tidy)
+
+unique(export_tidy$Commodity)
+
+unique(export_tidy$State)
+```
+
+```{r}
+# Clean the export dataset
+export_clean <- export_tidy |>
+  select(State, Commodity, Export_value) |>
+  filter(State %in% state.name) |>
+  mutate(
+    Commodity = str_remove(Commodity, "^\\d{3} "),
+    Export_value = as.numeric(Export_value)
+  )
+
+export_clean
+export_clean
+```
+
+```{r}
+# Examine missing export values by commodity
+export_clean |>
+  filter(is.na(Export_value)) |>
+  count(Commodity, sort = TRUE)
+```
+
+```{r}
+export_clean <- export_tidy |>
+  select(State, Commodity, Export_value) |>
+  filter(State %in% state.name) |>
+  mutate(
+    Commodity_code = str_extract(Commodity, "^\\d{3}"),
+    Commodity = str_remove(Commodity, "^\\d{3} "),
+    Export_value = as.numeric(Export_value)
+  )
+
+export_clean
+```
+
+```{r}
+# Remove commodity codes with no reported export values
+export_clean <- export_clean |>
+  group_by(Commodity_code) |>
+  filter(!all(is.na(Export_value))) |>
+  ungroup()
+```
+
+```{r}
+# Identify the commodity with the highest reported export value in each state
+top_exports <- export_clean |>
+  filter(!is.na(Export_value)) |>
+  group_by(State) |>
+  slice_max(Export_value, n = 1, with_ties = FALSE) |>
+  ungroup() |>
+  select(State, Commodity, Export_value)
+
+top_exports
+```
+
+```{r}
+# Import total state export data
+total_exports <- read_csv(
+  "total_exports.csv",
+  skip = 1,
+  col_names = FALSE,
+  col_types = cols(.default = col_character())
+)
+
+dim(total_exports)
+
+total_exports[, 1:6]
+```
+
+```{r}
+# Transpose the dataset
+total_exports <- total_exports |>
+  t() |>
+  as_tibble(.name_repair = "minimal")
+
+# Assign column names
+colnames(total_exports) <- c("Commodity", "Country", "State",
+                             "Year", "Measures", "Export_value")
+
+# Clean the dataset
+total_exports <- total_exports |>
+  slice(-1) |>
+  filter(State %in% state.name) |>
+  select(State, Export_value) |>
+  mutate(Export_value = as.numeric(Export_value)) |>
+  rename(Total_exports = Export_value)
+
+total_exports
+```
+
+```{r}
+# Check dimensions
+dim(total_exports)
+
+# Check the number of unique states
+n_distinct(total_exports$State)
+
+# Check for missing values
+sum(is.na(total_exports$Total_exports))
+```
+
+```{r}
+# Merge total exports with leading export commodities
+state_exports <- top_exports |>
+  rename(
+    Leading_commodity = Commodity,
+    Leading_export_value = Export_value
+  ) |>
+  left_join(total_exports, by = "State")
+
+state_exports
+```
+
+```{r}
+library(tidyverse)
+library(maps)
+library(sf)
+library(leaflet)
+library(viridis)
+library(scales)
+library(htmltools)
+library(RColorBrewer)
+```
+
+```{r}
+# Obtain state boundaries for static maps
+states_polygon <- as_tibble(map_data("state")) |>
+  select(region, group, order, lat, long)
+
+head(states_polygon)
+```
+
+```{r}
+# Obtain state geometries for interactive maps
+states_sf <- read_sf(
+  "https://rstudio.github.io/leaflet/json/us-states.geojson"
+) |>
+  select(name, geometry)
+
+head(states_sf)
+```
+
+```{r}
+# Standardize state names for merging
+state_exports <- state_exports |>
+  mutate(State = str_to_lower(State))
+
+states_sf <- states_sf |>
+  mutate(name = str_to_lower(name))
+```
+
+```{r}
+# Check unmatched states for static maps
+anti_join(state_exports, states_polygon,
+          by = c("State" = "region"))
+
+# Check unmatched states for interactive maps
+anti_join(state_exports, states_sf,
+          by = c("State" = "name"))
+```
+
+```{r}
+# Merge export data with state polygons
+exports_polygon <- states_polygon |>
+  inner_join(state_exports, by = c("region" = "State"))
+
+head(exports_polygon)
+```
+
+```{r}
+# Merge export data with state geometries
+exports_sf <- states_sf |>
+  filter(!name %in% c("alaska", "hawaii")) |>
+  inner_join(state_exports, by = c("name" = "State"))
+
+head(exports_sf)
+```
+
+```{r}
+# Check state coverage
+n_distinct(exports_polygon$region)
+
+n_distinct(exports_sf$name)
+
+# Check for missing export information
+sum(is.na(exports_polygon$Total_exports))
+
+sum(is.na(exports_sf$Total_exports))
+```
+
+```{r}
+# Convert export values from dollars to billions
+exports_polygon <- exports_polygon |>
+  mutate(Exports_billions = Total_exports / 1e9)
+
+exports_sf <- exports_sf |>
+  mutate(Exports_billions = Total_exports / 1e9)
+```
+
+```{r}
+# Static choropleth map of total state exports
+exports_polygon |>
+  ggplot(aes(x = long, y = lat, group = group)) +
+  geom_polygon(
+    aes(fill = Exports_billions),
+    color = "white",
+    linewidth = 0.2
+  ) +
+  scale_fill_viridis(
+    option = "C",
+    direction = -1
+  ) +
+  coord_map() +
+  theme_void() +
+  labs(
+    title = "Which U.S. States Export the Most?",
+    subtitle = "Total merchandise exports across the contiguous United States, 2025",
+    fill = "Exports ($ billions)",
+    caption = "Source: U.S. Census Bureau, USA Trade Online (2025)"
+  ) +
+  theme(
+    legend.position = "bottom",
+    plot.title = element_text(size = 18, face = "bold"),
+    plot.subtitle = element_text(size = 11),
+    plot.caption = element_text(size = 9)
+  )
+```
+
+```{r}
+# Convert export values into billions and format state names
+exports_polygon <- exports_polygon |>
+  mutate(
+    Exports_billions = Total_exports / 1e9,
+    State_name = str_to_title(region)
+  )
+
+exports_sf <- exports_sf |>
+  mutate(
+    Exports_billions = Total_exports / 1e9,
+    State_name = str_to_title(name)
+  )
+```
+
+```{r}
+# Create consistent color palettes for static and interactive maps
+numeric_colors <- viridis(256, direction = -1)
+
+commodity_levels <- sort(unique(exports_sf$Leading_commodity))
+
+commodity_colors <- setNames(
+  brewer.pal(length(commodity_levels), "Set1"),
+  commodity_levels
+)
+```
+
+```{r}
+# Static map of total state exports
+exports_polygon |>
+  ggplot(aes(x = long, y = lat, group = group)) +
+  geom_polygon(
+    aes(fill = Exports_billions),
+    color = "white",
+    linewidth = 0.3
+  ) +
+  scale_fill_gradientn(
+    colors = numeric_colors,
+    labels = label_dollar(suffix = "B")
+  ) +
+  coord_map() +
+  theme_void() +
+  labs(
+    title = "Which U.S. States Export the Most?",
+    subtitle = "Total merchandise exports by state, 2025",
+    fill = "Total exports",
+    caption = "Source: U.S. Census Bureau, USA Trade Online | Contiguous U.S."
+  ) +
+  theme(
+    legend.position = "bottom",
+    plot.title = element_text(size = 18, face = "bold"),
+    plot.subtitle = element_text(size = 11),
+    plot.caption = element_text(size = 9),
+    plot.margin = margin(15, 15, 15, 15)
+  )
+```
+
+```{r}
+# Create numerical color palette
+pal_numeric <- colorNumeric(
+  palette = numeric_colors,
+  domain = exports_sf$Exports_billions
+)
+```
+
+```{r}
+# Create informative state labels
+numeric_labels <- paste0(
+  "<strong>", exports_sf$State_name, "</strong>",
+  "<br>Total exports: ",
+  dollar(exports_sf$Exports_billions, suffix = " billion"),
+  "<br>Leading commodity: ",
+  htmlEscape(exports_sf$Leading_commodity)
+) |>
+  lapply(HTML)
+
+
+# Interactive map of total state exports
+leaflet(exports_sf) |>
+  setView(lng = -96, lat = 38, zoom = 4) |>
+  addProviderTiles(providers$CartoDB.Positron) |>
+  addPolygons(
+    fillColor = ~pal_numeric(Exports_billions),
+    weight = 1,
+    opacity = 1,
+    color = "white",
+    fillOpacity = 0.8,
+    highlightOptions = highlightOptions(
+      weight = 3,
+      color = "#333333",
+      bringToFront = TRUE
+    ),
+    label = numeric_labels,
+    popup = numeric_labels
+  ) |>
+  addLegend(
+    pal = pal_numeric,
+    values = ~Exports_billions,
+    title = "Total exports ($ billions)",
+    position = "bottomright",
+    opacity = 1
+  ) |>
+  addControl(
+    HTML("<b>Total U.S. Merchandise Exports, 2025</b><br>
+         Source: U.S. Census Bureau, USA Trade Online"),
+    position = "topright"
+  )
+```
+
+```{r}
+# Static map of leading export commodities
+exports_polygon |>
+  ggplot(aes(x = long, y = lat, group = group)) +
+  geom_polygon(
+    aes(fill = Leading_commodity),
+    color = "white",
+    linewidth = 0.3
+  ) +
+  scale_fill_manual(values = commodity_colors) +
+  coord_map() +
+  theme_void() +
+  labs(
+    title = "What Does America Sell to the World?",
+    subtitle = "Leading reported export commodity by state, 2025",
+    fill = "Leading export commodity",
+    caption = "Source: U.S. Census Bureau, USA Trade Online | Contiguous U.S."
+  ) +
+  guides(
+    fill = guide_legend(ncol = 2)
+  ) +
+  theme(
+    legend.position = "bottom",
+    legend.text = element_text(size = 9),
+    legend.title = element_text(face = "bold"),
+    plot.title = element_text(size = 18, face = "bold"),
+    plot.subtitle = element_text(size = 11),
+    plot.caption = element_text(size = 9),
+    plot.margin = margin(15, 15, 15, 15)
+  )
+```
+
+```{r}
+# Create categorical color palette
+pal_categorical <- colorFactor(
+  palette = unname(commodity_colors),
+  domain = commodity_levels,
+  levels = commodity_levels
+)
+
+# Create informative state labels
+categorical_labels <- paste0(
+  "<strong>", exports_sf$State_name, "</strong>",
+  "<br>Leading commodity: ",
+  htmlEscape(exports_sf$Leading_commodity),
+  "<br>Leading commodity exports: ",
+  dollar(exports_sf$Leading_export_value / 1e9,
+         suffix = " billion"),
+  "<br>Total state exports: ",
+  dollar(exports_sf$Exports_billions,
+         suffix = " billion")
+) |>
+  lapply(HTML)
+
+# Interactive map of leading export commodities
+leaflet(exports_sf) |>
+  setView(lng = -96, lat = 38, zoom = 4) |>
+  addProviderTiles(providers$CartoDB.Positron) |>
+  addPolygons(
+    fillColor = ~pal_categorical(Leading_commodity),
+    weight = 1,
+    opacity = 1,
+    color = "white",
+    fillOpacity = 0.8,
+    highlightOptions = highlightOptions(
+      weight = 3,
+      color = "#333333",
+      bringToFront = TRUE
+    ),
+    label = categorical_labels,
+    popup = categorical_labels
+  ) |>
+  addLegend(
+    pal = pal_categorical,
+    values = ~Leading_commodity,
+    title = "Leading export commodity",
+    position = "bottomright",
+    opacity = 1
+  ) |>
+  addControl(
+    HTML("<b>Leading U.S. Export Commodities, 2025</b><br>
+         Source: U.S. Census Bureau, USA Trade Online"),
+    position = "topright"
+  )
+```

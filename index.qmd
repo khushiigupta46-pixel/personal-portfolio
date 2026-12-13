@@ -1,0 +1,53 @@
+---
+title: "Khushi Kumari"
+subtitle: "Finance | Economics | Data Science"
+image: Media/headshot.png
+toc: false
+page-layout: full
+about:
+  template: trestles
+  image-shape: rectangle
+  image-width: 17em
+  links:
+    - text: LinkedIn
+      href: https://www.linkedin.com/in/khushikumari46/
+      target: _blank
+    - text: GitHub
+      href: https://github.com/khushiigupta46-pixel
+      target: _blank 
+    - text: Email
+      href: mailto:kumari1@stolaf.edu
+---
+
+
+I am a junior at St. Olaf College pursuing a double major in Quantitative Economics (Finance emphasis) and Statistics and Data Science.
+
+I am interested in business and financial markets. I have previously interned in affordable housing real estate at Volker Development Inc. and worked as a financial analyst at a nonprofit organization. I enjoy learning new things and solving complex problems.
+
+## Education
+
+**St. Olaf College** | Northfield, Minnesota
+
+- Quantitative Economics (Finance Emphasis)
+- Statistics and Data Science
+- Expected Graduation: May 2028
+
+## Areas of Interest
+
+- **Finance:** Investment analysis, private equity, business and financial modeling
+- **Real Estate:** Real estate investments and development
+- **Research and Data:** Economic and financial research
+
+## Selected Projects
+
+**[Shark Tank: Text Analysis](text-analysis.qmd)**
+
+An analysis of entrepreneurial pitches and investment outcomes.
+
+**[What Does America Sell to the World?](choropleth-maps.qmd)**
+
+An analysis of U.S. merchandise exports and regional export specialization using static and interactive maps.
+
+## Beyond Academics
+
+Outside of academics, I enjoy meeting new people, exploring new places, and learning about different cultures.

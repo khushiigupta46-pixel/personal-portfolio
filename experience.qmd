@@ -1,0 +1,63 @@
+---
+title: "Experience"
+toc: false
+---
+
+## Professional Experience
+
+### Volker Development Inc.
+
+**Real Estate Investment Intern**\
+June 2026 – Present \| Minneapolis, MN
+
+Working on affordable housing development projects, financial underwriting, investment analysis, and funding documentation.
+
+### India Chamber of Commerce Minnesota
+
+**Finance Intern**\
+December 2025 – May 2026 \| Minneapolis, MN
+
+Worked on financial reporting, budgeting, cash flow forecasting, and account reconciliation.
+
+### Project Destined
+
+**Real Estate Private Equity Intern**\
+September 2025 – October 2025 \| Remote
+
+Gained experience in real estate financial modeling, property valuation, and investment analysis.
+
+## Finance Programs
+
+### U.S. Bank Credit Underwriting Bridge Program
+
+*Project Destined \| Fall 2025*
+
+Explored commercial credit underwriting, borrower cash flow, and credit risk analysis.
+
+### Investment Banking Prep Program
+
+*Financeable \| Summer 2025*
+
+Worked on valuation models, M&A, and private equity case studies.
+
+## Campus Involvement
+
+### St. Olaf College Finance Office & Finance Club
+
+**Finance Analyst**\
+February 2026 – May 2026
+
+Developed an interactive dashboard to explore college revenue, expenses, and departmental spending patterns.
+
+### St. Olaf College Finance Club
+
+**Investment Team Lead**\
+September 2024 – Present
+
+Lead investment discussions and participate in company valuation and financial analysis case studies.
+
+## Technical Skills
+
+**Financial:** Financial modeling, valuation, underwriting, and financial statement analysis.
+
+**Analytical:** Excel, R, Python, SQL, Stata, and Google Looker Studio.

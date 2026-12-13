@@ -1,0 +1,30 @@
+/* css styles */
+body {
+  background-color: #FAF9F6;
+}
+
+.navbar {
+  background-color: #142C46 !important;
+}
+
+h1, h2, h3 {
+  color: #142C46;
+}
+
+body {
+  font-size: 17px;
+  line-height: 1.6;
+}
+
+h2 {
+  margin-top: 25px;
+  margin-bottom: 12px;
+}
+
+a {
+  color: #254F78;
+}
+
+.about-image {
+  border-radius: 5px;
+}

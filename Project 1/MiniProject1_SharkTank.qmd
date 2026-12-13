@@ -1,0 +1,328 @@
+---
+title: "How Language Differs Between Deal and No-Deal Pitches on Shark Tank"
+author: "Khushi Kumari"
+format: pdf
+execute:
+  warning: false
+  message: false
+---
+
+```{r}
+#| include: false
+#| message: false 
+#| warning: false
+library(tidyverse)
+library(tidytext)
+shark <- read_csv("Dataset.csv")
+```
+
+```{r}
+#| include: false
+# Check for missing descriptions and deal outcomes
+shark |>
+  summarise(
+    missing_descriptions = sum(is.na(description)),
+    missing_deals = sum(is.na(deal)))
+
+# Check for duplicate rows
+sum(duplicated(shark))
+
+# Check how deal outcomes are recorded
+shark |>
+  count(deal)
+
+# Remove rows with missing descriptions or deal outcomes
+shark <- shark |>
+  filter(!is.na(description), !is.na(deal))
+```
+
+# Introduction
+
+Shark Tank is a television show where entrepreneurs pitch their businesses to investors in hopes of securing a deal. However, not every pitch receives an investment, raising an interesting question about whether the language used to describe these businesses differs by deal outcome.
+
+For this project, I analyze a [dataset of Shark Tank pitches](https://github.com/shoaib555/Pitch-Analysis-of-Shark-Tank-contestants/blob/main/Dataset.csv) obtained from GitHub. The dataset contains 495 written pitch descriptions, including 251 pitches that received a deal and 244 that did not. Before the analysis, I checked for missing values, duplicate rows, and consistency in deal outcomes. There were no missing values or duplicate rows, and deal outcomes were consistently recorded as TRUE or FALSE.
+
+My research question is: How does the language used in Shark Tank pitch descriptions differ between pitches that received a deal and those that did not?
+
+To answer this question, I compare description lengths, common words, financial, innovation, and customer-related language, and positive and negative sentiment using string functions, regular expressions, word-frequency analysis, and Bing sentiment analysis.
+
+Since the dataset contains written descriptions rather than full transcripts, the findings reflect how businesses were described, not necessarily the exact words entrepreneurs used during their presentations.
+
+## Are deal pitch descriptions different in length?
+```{r}
+#| echo: false
+
+# STRING FUNCTION: str_count()
+# REGULAR EXPRESSION: "\\S+" counts non-whitespace word groups
+
+# Count words in each description using str_count()
+# Compare average and median word counts by deal outcome (TRUE/FALSE)
+pitch_length <- shark |>
+  mutate(word_count = str_count(description, "\\S+")) |>
+  group_by(deal) |>
+  summarise(
+    average_words = mean(word_count, na.rm = TRUE),
+    median_words = median(word_count, na.rm = TRUE))
+pitch_length
+```
+
+I used **`str_count()`** with the regular expression **`\\S+`** to count the number of words in each pitch description. Pitches that received a deal had longer descriptions on average, with 41.4 words compared with 31.7 words for no-deal pitches. The median was also higher for deal pitches (25 words) than no-deal pitches (19 words). This suggests that businesses receiving deals tended to have longer written descriptions. This raises another question: Are longer descriptions also associated with higher deal rates?
+
+### Are longer descriptions more likely to receive a deal?
+```{r}
+#| echo: false
+
+# STRING FUNCTIONS: str_count() and str_detect()
+# REGULAR EXPRESSIONS: "\\S+" and "^\\s*\\S+(?:\\s+\\S+){29,}"
+
+# Use str_count() to count words and str_detect() to identify long descriptions
+shark_length <- shark |>
+  mutate(
+    word_count = str_count(description, "\\S+"),
+    long_pitch = str_detect(
+      description,
+      regex("^\\s*\\S+(?:\\s+\\S+){29,}")))
+
+# Calculate deal rates for descriptions under and over 30 words
+length_summary <- shark_length |>
+  group_by(long_pitch) |>
+  summarise(
+    total_pitches = n(),
+    deal_rate = mean(deal, na.rm = TRUE) * 100)
+length_summary
+```
+
+To explore this further, I used **`str_detect()`** with the regular expression **`^\\s*\\S+(?:\\s+\\S+){29,}`**, to identify descriptions containing at least 30 words. I used 30 words as an exploratory cutoff to divide descriptions into short (under 30 words) and long (30 or more words) groups. Among the 300 shorter descriptions, 44% received a deal, compared with 61% of the 195 longer descriptions. This 17 percentage-point difference suggests that longer descriptions are associated with higher deal rates, although this does not mean that longer descriptions cause a deal.
+
+```{r}
+#| echo: false
+#| fig-alt: "Violin plots with boxplots comparing description lengths by deal outcome. The x-axis shows No Deal and Deal, and the y-axis shows word counts ranging from about 0 to 220. Both groups have mostly shorter descriptions, but deal pitches have a higher median, greater spread, and more extreme values."
+
+# GRAPH: Compare description lengths by deal outcome
+ggplot(shark_length, aes(x = factor(deal), y = word_count)) +
+  geom_violin(fill = "orange") +
+  geom_boxplot(width = 0.15) +
+  scale_x_discrete(labels = c("No Deal", "Deal")) +
+  labs(
+    title = "Description Length by Deal Outcome",
+    x = "Deal Outcome",
+    y = "Number of Words") + 
+  theme_minimal()
+```
+
+The violin plot shows that both deal and no-deal pitches are mostly concentrated at shorter description lengths. However, deal pitches have a wider spread, with more descriptions extending to higher word counts. Both groups also contain unusually long descriptions, especially the deal group. Overall, the graph supports the earlier finding that deal pitches tend to have longer written descriptions, although there is considerable overlap between the two groups.
+
+## What words are most common in deal pitches compared with no-deal pitches?
+```{r}
+#| echo: false
+
+# STRING FUNCTION: str_to_lower()
+# TEXT ANALYSIS APPLICATION 1: Word frequency analysis
+
+# Convert descriptions to lowercase and split text into individual words
+shark_words <- shark |>
+  mutate(description = str_to_lower(description)) |>
+  unnest_tokens(word, description)
+
+# Remove stop words and common terms like "product" and "products"
+# find the 10 most frequent words in each group
+deal_words <- shark_words |>
+  anti_join(stop_words, by = "word") |>
+  filter(word != "product",
+         word != "products") |>
+  count(deal, word) |>
+  group_by(deal) |>
+  slice_max(n, n = 10, with_ties = FALSE)
+```
+
+```{r}
+#| echo: false
+#| fig-alt: "Two horizontal bar charts showing the 10 most common words in no-deal (FALSE) and deal (TRUE) pitch descriptions. The x-axis shows word counts ranging from 0 to about 32, and the y-axis lists the words. 'Company' is most frequent in no-deal pitches with 20 occurrences, while 'makes' leads deal pitches with 32. Both groups share words such as 'company,' 'designed,' and 'water.'"
+
+# GRAPH: Visualize the 10 most frequent words in deal and no-deal pitches
+ggplot(deal_words,
+       aes(x = reorder_within(word, n, deal),y = n,fill = deal)) +
+  geom_col(show.legend = FALSE) +
+  facet_wrap(~deal, scales = "free_y") +
+  scale_x_reordered() +
+  coord_flip() +
+  labs(
+    title = "Most Common Words in Shark Tank Pitch Descriptions",
+    x = "Word",
+    y = "Number of Occurrences") +
+  theme_classic()
+```
+
+I used **`str_to_lower()`** to standardize the text and **word-frequency analysis** to identify common words after removing stop words and the terms "product" and "products."
+
+Both groups shared words such as "company," "makes," and "designed." However, deal pitches frequently included "free," "natural," and "easy," while no-deal pitches included "system," "bottle," and "device." The most frequent word was "makes" for deal pitches and "company" for no-deal pitches.
+
+Overall, the groups shared similar vocabulary, but longer deal descriptions may influence raw word counts. This raises the question of whether the groups emphasize different business themes, such as financial performance, innovation, or customer needs.
+
+## Do deal and no-deal pitches emphasize different themes, such as financial, innovation, and customer/problem language? 
+
+The previous analysis showed that deal and no-deal pitches share many common words. However, I wanted to explore whether the descriptions emphasize different business ideas. I used **`regular expressions with (\\b)`** word boundaries to identify whole words related to three themes: financial performance, innovation, and customer needs. I then used **`str_count()`** to count how often these terms appeared. Since deal descriptions are longer on average, I compared the number of mentions per 100 words rather than using raw counts. This allows for a fairer comparison between the two groups.
+
+```{r}
+#| echo: false
+
+# REGULAR EXPRESSIONS: Identify words related to three business themes: Identify financial, innovation, and customer/problem language.
+
+financial_pattern <- "\\b(sales|sale|revenue|profit|money|income|cash)\\b"
+innovation_pattern <- "\\b(innovative|innovation|unique|patent|patented|invention|breakthrough)\\b"
+customer_pattern <- "\\b(customer|customers|consumer|consumers|client|problem|need|needs)\\b"
+```
+
+
+```{r}
+#| echo: false
+
+# STRING FUNCTIONS: str_to_lower() and str_count()
+# Use regular expressions to count mentions of each business theme
+shark_theme_counts <- shark |>
+  mutate(
+    description_clean = str_to_lower(description),
+    financial_count = str_count(description_clean, financial_pattern),
+    innovation_count = str_count(description_clean, innovation_pattern),
+    customer_count = str_count(description_clean, customer_pattern))
+```
+
+```{r}
+#| echo: false
+
+# Calculate average theme mentions for deal and no-deal pitches
+# Calculate theme mentions per 100 words for each deal group
+theme_count_summary <- shark_theme_counts |>
+  mutate(word_count = str_count(description, "\\S+")) |>
+  group_by(deal) |>
+  summarise(
+    financial = sum(financial_count) / sum(word_count) * 100,
+    innovation = sum(innovation_count) / sum(word_count) * 100,
+    customer_problem = sum(customer_count) / sum(word_count) * 100)
+theme_count_summary
+```
+
+```{r}
+#| echo: false
+
+# Reshape theme averages into long format for the grouped bar chart
+theme_count_plot <- theme_count_summary |>
+  pivot_longer(cols = c(financial, innovation, customer_problem),
+    names_to = "theme",
+    values_to = "average_count") |>
+  mutate(theme = recode(theme,
+      financial = "Financial",
+      innovation = "Innovation",
+      customer_problem = "Customer/Problem"))
+```
+
+```{r}
+#| echo: false
+#| fig-alt: "Grouped bar chart comparing three business themes in Shark Tank pitch descriptions. The horizontal axis shows Customer/Problem, Financial, and Innovation. The vertical axis shows mentions per 100 words. Red bars represent no-deal pitches, and teal bars represent deal pitches. Customer/Problem language is more common in no-deal descriptions, financial language is slightly more common in no-deal descriptions, and innovation language appears at similar rates in both groups."
+
+# GRAPH: Compare average theme mentions between deal and no-deal pitches
+ggplot(theme_count_plot, aes(x = theme, y = average_count, fill = deal)) +
+  geom_col(position = "dodge") +
+  scale_fill_discrete(labels = c("No Deal", "Deal")) +
+  labs(
+    title = "Business Themes by Deal Outcome",
+    x = "Theme",
+    y = "Mentions per 100 Words",
+    fill = "Deal Outcome") +
+  theme_linedraw()
+```
+
+After accounting for description length, the results show some differences between deal and no-deal pitches. No-deal pitches had more customer/problem mentions per 100 words (0.285 versus 0.221) and slightly more financial mentions (0.142 versus 0.125). In contrast, deal pitches had slightly more innovation mentions (0.231 versus 0.220). This suggests that no-deal descriptions contained more language related to customer needs and financial performance, while innovation-related language appeared at similar rates in both groups. After accounting for description length, innovation-related words appeared at similar rates in deal and no-deal descriptions. This suggests that part of the original difference reflected longer deal descriptions rather than a strong difference in innovation language. Overall, the rates of these selected words were low, so the findings should be interpreted with caution. These patterns describe associations in written descriptions, not what caused investors to make deals.
+
+## Does sentiment differ between pitches that received a deal and those that did not?
+
+The previous analysis showed that innovation-related language appeared at similar rates in deal and no-deal descriptions after accounting for description length. However, this does not tell us whether the overall tone differs. To explore this, I used Bing sentiment analysis with **`get_sentiments("bing")`** which classifies individual words as positive or negative. I then compared the proportion of positive and negative sentiment words between the two groups.
+
+```{r}
+#| echo: false
+
+# TEXT ANALYSIS APPLICATION 2: Bing sentiment analysis
+bing <- get_sentiments("bing")
+
+# Identify positive and negative words in each pitch description
+sentiment_words <- shark |>
+  select(deal, description) |>
+  unnest_tokens(word, description) |>
+  inner_join(bing, by = "word")
+```
+
+```{r}
+#| echo: false
+
+# Calculate the proportion of positive and negative words within each deal group
+sentiment_summary <- sentiment_words |>
+  count(deal, sentiment) |>
+  group_by(deal) |>
+  mutate(percent = n / sum(n) * 100)
+
+sentiment_summary
+```
+
+```{r}
+#| echo: false
+#| fig-alt: "Grouped bar chart comparing positive and negative sentiment words in deal and no-deal pitch descriptions. The x-axis shows positive and negative sentiment, and the y-axis shows percentages ranging from 0 to 80%. Positive words account for about 76% of sentiment words in deal pitches and 72% in no-deal pitches, while negative words account for 24% and 28%, respectively."
+
+# GRAPH:Compare the percentage of positive and negative words between deal and no-deal pitches
+ggplot(sentiment_summary, aes(x = sentiment, y = percent, fill = deal)) +
+  geom_col(position = "dodge") +
+  labs(
+    title = "Sentiment in Deal and No-Deal Pitches",
+    x = "Sentiment",
+    y = "Percent of Sentiment Words",
+    fill = "Deal") +
+  theme_linedraw()
+```
+
+The sentiment analysis shows that both deal and no-deal pitch descriptions contain more positive than negative sentiment words. Among words classified by the Bing lexicon, about 76% were positive in deal pitches, compared with 72% in no-deal pitches. Negative sentiment words accounted for approximately 24% of sentiment words in deal pitches and 28% in no-deal pitches. Although deal pitches had a slightly higher percentage of positive words, the difference was only about four percentage points. This suggests that sentiment does not clearly separate the two groups. Also, since the Bing lexicon classifies individual words without considering their context, these results may not fully capture the tone of each description.
+
+```{r}
+#| echo: false
+
+# TEXT ANALYSIS: Most common positive and negative words
+
+top_sentiment <- sentiment_words |>
+  count(word, sentiment, deal) |>
+  group_by(sentiment, word) |>
+  summarise(total = sum(n), .groups = "drop") |>
+  group_by(sentiment) |>
+  slice_max(total, n = 15, with_ties = FALSE) |>
+  select(word, sentiment) |>
+  left_join(sentiment_words |> count(word, sentiment, deal), by = c("word", "sentiment"))
+
+```
+
+```{r}
+#| echo: false
+#| fig-alt: "Heatmap showing common positive and negative words in deal and no-deal pitch descriptions. The x-axis shows deal outcome, and the y-axis lists 15 words in each sentiment category. Colors represent word counts from 0 to about 32, with darker blue indicating higher counts. Positive words such as 'like,' 'free,' and 'easy' appear more often in deal descriptions, while some negative words, including 'shark' and 'tank,' may reflect context rather than negative sentiment."
+
+# GRAPH: Heatmap of common sentiment words
+
+ggplot(top_sentiment, aes(x = deal, y = word, fill = n)) +
+  geom_tile(color = "white") +
+  facet_wrap(~sentiment, scales = "free_y") +
+  scale_fill_gradient(low = "white", high = "steelblue") +
+  scale_x_discrete(labels = c("No Deal", "Deal")) +
+  labs(
+    title = "Common Sentiment Words by Deal Outcome",
+    x = "Deal Outcome",
+    y = "Word",
+    fill = "Count") +
+  theme_minimal()
+```
+
+To understand which words contributed to these sentiment patterns, I examined the most frequent positive and negative words. Darker blue shades represent words that appeared more frequently, while lighter shades represent words that appeared less frequently. Positive words such as "like," "free," and "easy" appeared frequently in deal descriptions. However, the **`heatmap`** also revealed a limitation of the Bing lexicon. Words such as "shark" and "tank" receive negative labels even though they can describe the television show or products rather than negative feelings. This suggests that some of the negative sentiment counts may reflect word meanings rather than the actual tone of the descriptions. Since the heatmap uses raw word counts, differences may also partly reflect longer descriptions in the deal group. Therefore, the overall sentiment results should be interpreted with caution.
+
+# Discussion 
+
+Overall, the analysis shows that deal and no-deal Shark Tank pitch descriptions share many common words, but differ in some interesting ways. Pitches that received deals had longer descriptions on average, and longer descriptions were associated with higher deal rates. Among descriptions containing 30 or more words, 61% received a deal, compared with 44% of shorter descriptions. This was one of the largest differences observed in the analysis.
+
+When examining the language itself, I found that the differences between the two groups were relatively small after accounting for description length. No-deal pitches contained more customer/problem and financial words per 100 words, while innovation-related language appeared at similar rates in both groups. Deal descriptions also contained a slightly higher proportion of positive sentiment words. These findings suggest that the two groups differ somewhat in their language, but neither the selected business themes nor sentiment clearly separates deal and no-deal descriptions.
+
+One important limitation is that the dataset contains written pitch descriptions rather than full transcripts. Therefore, the findings may reflect how businesses were summarized rather than the exact language entrepreneurs used. Additionally, the theme analysis relies on selected keywords, and the Bing sentiment lexicon does not account for the context in which words are used. These results also show associations rather than cause and effect.
+
+Overall, the clearest difference was in description length, while differences in vocabulary, business themes, and sentiment were less pronounced. Although these patterns provide insight into how deal and no-deal businesses are described, they do not establish what causes investors to make deals.
