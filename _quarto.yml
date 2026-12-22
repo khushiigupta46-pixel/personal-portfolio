@@ -1,31 +1,20 @@
 project:
   type: website
   output-dir: docs
-  render:
-    - index.qmd
-    - experience.qmd
-    - text-analysis.qmd
-    - choropleth-maps.qmd
 
 website:
   title: "Khushi Kumari"
+  search: false
   navbar:
-    left:
-      - href: index.qmd
-        text: Home
-      - href: experience.qmd
-        text: Experience
-      - href: text-analysis.qmd
-        text: Text Analysis
-      - href: choropleth-maps.qmd
-        text: Choropleth Maps
+    pinned: true
+    right:
+      - text: About
+        href: "index.html#about"
+      - text: Experience
+        href: "index.html#experience"
+      - text: Projects
+        href: "index.html#projects"
 
 format:
   html:
-    theme: flatly
     css: styles.css
-    toc: true
-    page-layout: full
-
-editor: visual
-
